@@ -1,0 +1,17 @@
+# Universal Crypto Backtest Engine — Gereksinimler
+# Kurulum: pip install -r requirements.txt
+
+# Bybit API
+pybit>=5.6.0
+
+# Veri & İndikatörler
+pandas>=2.0.0
+numpy>=1.24.0
+pandas-ta>=0.3.14b0
+
+# Web Framework
+flask>=3.0.0
+flask-cors>=4.0.0
+
+# (Opsiyonel) Production server
+# gunicorn>=21.0.0

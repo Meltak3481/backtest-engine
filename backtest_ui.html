@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Universal Crypto Backtest v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<style>
+:root {
+  --bg:      #080b10;
+  --bg2:     #0c1018;
+  --bg3:     #111720;
+  --border:  #1a2230;
+  --border2: #253045;
+  --text:    #c0cce0;
+  --text2:   #5c6f8a;
+  --text3:   #2e3d52;
+  --accent:  #00d4aa;
+  --blue:    #2979ff;
+  --long:    #00e676;
+  --short:   #ff4560;
+  --warn:    #ffb300;
+  --tp:      #00c853;
+  --sl:      #ff1744;
+  --mono:    'Space Mono', monospace;
+  --sans:    'DM Sans', sans-serif;
+  --r:       5px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:13px;min-height:100vh;overflow-x:hidden}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,212,170,.018) 1px,transparent 1px),linear-gradient(90deg,rgba(0,212,170,.018) 1px,transparent 1px);background-size:36px 36px;pointer-events:none;z-index:0}
+
+/* Layout */
+.app{display:grid;grid-template-columns:370px 1fr;grid-template-rows:50px 1fr;min-height:100vh;position:relative;z-index:1}
+
+/* Header */
+.header{grid-column:1/-1;background:var(--bg2);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 18px;gap:14px}
+.logo{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:7px}
+.logo::before{content:'▶';font-size:9px;animation:blink 2s ease-in-out infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+.logo-sub{color:var(--text2);font-size:10px;font-family:var(--mono);letter-spacing:2px;text-transform:uppercase}
+.hstatus{margin-left:auto;display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:10px;color:var(--text2)}
+.hdot{width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 7px var(--accent);animation:blink 2s ease-in-out infinite}
+
+/* Sidebar */
+.sidebar{background:var(--bg2);border-right:1px solid var(--border);overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.sidebar::-webkit-scrollbar{width:3px}
+.sidebar::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* Section */
+.section{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.sh{padding:7px 11px;background:rgba(255,255,255,.018);border-bottom:1px solid var(--border);font-family:var(--mono);font-size:9px;font-weight:700;color:var(--text2);letter-spacing:2px;text-transform:uppercase;display:flex;align-items:center;gap:5px}
+.sh::before{content:attr(data-icon);color:var(--accent)}
+.sb{padding:11px;display:flex;flex-direction:column;gap:9px}
+
+/* Form */
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.field{display:flex;flex-direction:column;gap:3px}
+label{font-family:var(--mono);font-size:9px;color:var(--text3);letter-spacing:1.5px;text-transform:uppercase}
+select,input[type=number]{background:var(--bg);border:1px solid var(--border);border-radius:4px;color:var(--text);font-family:var(--mono);font-size:11px;padding:5px 8px;outline:none;width:100%;transition:border-color .15s,box-shadow .15s;-webkit-appearance:none}
+select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='5'%3E%3Cpath d='M0 0l4.5 5L9 0z' fill='%235c6f8a'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center;padding-right:22px}
+select:focus,input:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(0,212,170,.1)}
+
+/* Direction */
+.dirtog{display:grid;grid-template-columns:1fr 1fr 1fr;gap:4px}
+.dbtn{padding:5px 4px;border:1px solid var(--border);border-radius:4px;background:transparent;color:var(--text2);font-family:var(--mono);font-size:9px;cursor:pointer;text-align:center;transition:all .15s;letter-spacing:.5px}
+.dbtn.active[data-v="long"]{background:rgba(0,230,118,.1);border-color:var(--long);color:var(--long)}
+.dbtn.active[data-v="short"]{background:rgba(255,69,96,.1);border-color:var(--short);color:var(--short)}
+.dbtn.active[data-v="both"]{background:rgba(0,212,170,.1);border-color:var(--accent);color:var(--accent)}
+
+/* Indicator list */
+.ilist{display:flex;flex-direction:column;gap:5px}
+.iitem{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:7px 9px;display:flex;flex-direction:column;gap:5px;animation:si .18s ease}
+@keyframes si{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+.irow{display:flex;align-items:center;gap:6px}
+.irow select{flex:1;min-width:0;font-size:11px}
+.iparams{display:flex;gap:4px;flex-wrap:wrap}
+.piput{width:54px;font-size:10px!important}
+.pilabel{font-size:9px;color:var(--text3);font-family:var(--mono);white-space:nowrap;align-self:center}
+
+.brm{background:transparent;border:1px solid var(--border);border-radius:3px;color:var(--text3);font-size:13px;cursor:pointer;width:22px;height:22px;display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0}
+.brm:hover{border-color:var(--short);color:var(--short);background:rgba(255,69,96,.07)}
+
+.badd{background:rgba(0,212,170,.05);border:1px dashed rgba(0,212,170,.4);border-radius:4px;color:var(--accent);font-family:var(--mono);font-size:9px;cursor:pointer;padding:6px;text-align:center;transition:all .15s;letter-spacing:1px}
+.badd:hover{background:rgba(0,212,170,.1)}
+
+/* Rule items */
+.ritem{background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:7px 8px;display:flex;flex-direction:column;gap:5px;animation:si .18s ease}
+.rrow{display:flex;align-items:center;gap:5px}
+.rrow select{flex:1;min-width:0;font-size:10px}
+.opsel{flex:0 0 108px;font-size:10px!important}
+.rhint{font-family:var(--mono);font-size:8px;color:var(--text3)}
+
+/* Run btn */
+.brun{background:linear-gradient(135deg,#00d4aa,#2979ff);border:none;border-radius:var(--r);color:#000;font-family:var(--mono);font-size:12px;font-weight:700;cursor:pointer;padding:11px;text-align:center;letter-spacing:2px;transition:all .2s;position:relative;overflow:hidden}
+.brun::after{content:'';position:absolute;inset:0;background:linear-gradient(135deg,transparent 40%,rgba(255,255,255,.18));transform:translateX(-100%);transition:transform .35s}
+.brun:hover::after{transform:translateX(100%)}
+.brun:hover{transform:translateY(-1px);box-shadow:0 4px 18px rgba(0,212,170,.35)}
+.brun:disabled{opacity:.45;cursor:not-allowed;transform:none}
+
+/* Main */
+.main{overflow-y:auto;padding:18px;display:flex;flex-direction:column;gap:14px}
+.main::-webkit-scrollbar{width:3px}
+.main::-webkit-scrollbar-thumb{background:var(--border2)}
+
+/* Empty */
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text3);font-family:var(--mono)}
+.ei{font-size:44px;opacity:.25}
+.et{font-size:11px;letter-spacing:3px;text-transform:uppercase}
+.es{font-size:9px;letter-spacing:1px}
+
+/* Loading */
+.loading{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+.lring{width:44px;height:44px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .75s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ltxt{font-family:var(--mono);font-size:10px;color:var(--text2);letter-spacing:2px;animation:blink 1s step-end infinite}
+
+/* Stats */
+.shead{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.ssym{font-family:var(--mono);font-size:17px;font-weight:700}
+.sbadge{font-family:var(--mono);font-size:9px;padding:2px 7px;border-radius:20px;background:rgba(0,212,170,.08);border:1px solid rgba(0,212,170,.25);color:var(--accent);letter-spacing:1px}
+
+.sgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}
+.scard{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:11px 13px;display:flex;flex-direction:column;gap:3px;position:relative;overflow:hidden}
+.scard::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:var(--accent);opacity:.35}
+.scard.pos::before{background:var(--long)}
+.scard.neg::before{background:var(--short)}
+.scard.neu::before{background:var(--blue)}
+.slabel{font-family:var(--mono);font-size:8px;color:var(--text3);letter-spacing:1.5px;text-transform:uppercase}
+.sval{font-family:var(--mono);font-size:19px;font-weight:700;line-height:1}
+.sval.pos{color:var(--long)}
+.sval.neg{color:var(--short)}
+.ssub{font-size:10px;color:var(--text2);font-family:var(--mono)}
+
+/* Split */
+.spgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+.spcard{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:11px 13px}
+.sptitle{font-family:var(--mono);font-size:8px;color:var(--text2);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:9px;display:flex;align-items:center;gap:5px}
+.sptitle span{width:5px;height:5px;border-radius:50%;display:inline-block}
+.bwrap{height:5px;background:var(--border);border-radius:3px;overflow:hidden;margin:3px 0}
+.bfill{height:100%;border-radius:3px;transition:width .8s cubic-bezier(.4,0,.2,1)}
+.sprow{display:flex;justify-content:space-between;align-items:center;margin-bottom:3px}
+.spr-l{font-size:11px;color:var(--text2)}
+.spr-v{font-family:var(--mono);font-size:11px}
+
+/* Chart */
+.ccard{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:13px}
+.ctitle{font-family:var(--mono);font-size:8px;color:var(--text2);letter-spacing:2px;text-transform:uppercase;margin-bottom:11px}
+#eq-chart{width:100%;height:130px}
+
+/* Table */
+.tcard{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);overflow:hidden}
+.thead-row{padding:9px 13px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.ttitle{font-family:var(--mono);font-size:8px;color:var(--text2);letter-spacing:2px;text-transform:uppercase}
+.tcnt{font-family:var(--mono);font-size:9px;color:var(--text3)}
+table{width:100%;border-collapse:collapse}
+th{padding:6px 11px;text-align:left;font-family:var(--mono);font-size:8px;color:var(--text3);letter-spacing:1px;text-transform:uppercase;background:rgba(255,255,255,.01);border-bottom:1px solid var(--border)}
+td{padding:6px 11px;border-bottom:1px solid rgba(255,255,255,.025);font-family:var(--mono);font-size:10px}
+tr:hover td{background:rgba(255,255,255,.015)}
+
+.badge{display:inline-block;padding:1px 5px;border-radius:3px;font-size:8px;font-family:var(--mono);font-weight:700;letter-spacing:.5px}
+.blong{background:rgba(0,230,118,.09);color:var(--long);border:1px solid rgba(0,230,118,.25)}
+.bshort{background:rgba(255,69,96,.09);color:var(--short);border:1px solid rgba(255,69,96,.25)}
+.btp{background:rgba(0,200,83,.09);color:var(--tp);border:1px solid rgba(0,200,83,.25)}
+.bsl{background:rgba(255,23,68,.09);color:var(--sl);border:1px solid rgba(255,23,68,.25)}
+.btime{background:rgba(92,111,138,.09);color:var(--text2);border:1px solid var(--border)}
+.pp{color:var(--long)} .pn{color:var(--short)}
+
+/* Error */
+.ebox{background:rgba(255,69,96,.05);border:1px solid rgba(255,69,96,.25);border-radius:var(--r);padding:13px;font-family:var(--mono);font-size:11px;color:var(--short);display:flex;gap:8px}
+
+/* Supertrend info badge */
+.ind-info{font-size:8px;color:var(--text3);font-family:var(--mono);padding:2px 0}
+</style>
+</head>
+<body>
+<div class="app">
+
+<header class="header">
+  <div class="logo">CRYPTOBT</div>
+  <div class="logo-sub">BACKTEST ENGINE v2.0</div>
+  <div class="hstatus"><div class="hdot"></div><span id="hstat">BYBIT V5</span></div>
+</header>
+
+<!-- ══ SIDEBAR ══════════════════════════════════════════════ -->
+<aside class="sidebar">
+
+  <!-- Market -->
+  <div class="section">
+    <div class="sh" data-icon="◈">MARKET</div>
+    <div class="sb">
+      <div class="row2">
+        <div class="field"><label>Symbol</label>
+          <select id="sym">
+            <option>BTCUSDT</option><option>ETHUSDT</option><option>SOLUSDT</option>
+            <option>BNBUSDT</option><option>XRPUSDT</option><option>DOGEUSDT</option>
+            <option>ADAUSDT</option><option>AVAXUSDT</option><option>LINKUSDT</option>
+            <option>DOTUSDT</option><option>MATICUSDT</option><option>LTCUSDT</option>
+            <option>TRXUSDT</option><option>UNIUSDT</option><option>ATOMUSDT</option>
+            <option>ETCUSDT</option><option>XLMUSDT</option><option>FILUSDT</option>
+            <option>APTUSDT</option><option>NEARUSDT</option><option>INJUSDT</option>
+            <option>OPUSDT</option><option>ARBUSDT</option><option>SUIUSDT</option>
+            <option>SEIUSDT</option><option>TIAUSDT</option><option>WLDUSDT</option>
+            <option>FETUSDT</option><option>RENDERUSDT</option>
+          </select>
+        </div>
+        <div class="field"><label>Interval</label>
+          <select id="intv">
+            <option value="15m">15 Dakika</option>
+            <option value="1h" selected>1 Saat</option>
+            <option value="4h">4 Saat</option>
+            <option value="1d">1 Gün</option>
+          </select>
+        </div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Mum Sayısı</label><input type="number" id="limit" value="500" min="100" max="1000"/></div>
+        <div class="field"><label>Sermaye ($)</label><input type="number" id="cap" value="1000" min="100"/></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Risk -->
+  <div class="section">
+    <div class="sh" data-icon="◉">RİSK YÖNETİMİ</div>
+    <div class="sb">
+      <div class="row2">
+        <div class="field"><label>Take Profit %</label><input type="number" id="tp" value="2.0" step="0.1" min="0.1"/></div>
+        <div class="field"><label>Stop Loss %</label><input type="number" id="sl" value="1.0" step="0.1" min="0.1"/></div>
+      </div>
+      <div class="field"><label>Yön</label>
+        <div class="dirtog">
+          <button class="dbtn" data-v="long"  onclick="setDir('long')">LONG</button>
+          <button class="dbtn active" data-v="both" onclick="setDir('both')">HER İKİ</button>
+          <button class="dbtn" data-v="short" onclick="setDir('short')">SHORT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Indicators -->
+  <div class="section">
+    <div class="sh" data-icon="⬡">İNDİKATÖRLER</div>
+    <div class="sb">
+      <div class="ilist" id="ilist"></div>
+      <button class="badd" onclick="addInd()">+ İNDİKATÖR EKLE</button>
+    </div>
+  </div>
+
+  <!-- Long Rules -->
+  <div class="section" style="border-top:2px solid rgba(0,230,118,.25)">
+    <div class="sh" data-icon="▲">LONG KURALLARI</div>
+    <div class="sb">
+      <div class="ilist" id="lr-list"></div>
+      <button class="badd" style="border-color:rgba(0,230,118,.4);color:var(--long)" onclick="addRule('long')">+ KURAL EKLE</button>
+    </div>
+  </div>
+
+  <!-- Short Rules -->
+  <div class="section" style="border-top:2px solid rgba(255,69,96,.25)">
+    <div class="sh" data-icon="▼">SHORT KURALLARI</div>
+    <div class="sb">
+      <div class="ilist" id="sr-list"></div>
+      <button class="badd" style="border-color:rgba(255,69,96,.4);color:var(--short)" onclick="addRule('short')">+ KURAL EKLE</button>
+    </div>
+  </div>
+
+  <button class="brun" id="runbtn" onclick="runBT()">▶ BACKTEST BAŞLAT</button>
+</aside>
+
+<!-- ══ MAIN ═════════════════════════════════════════════════ -->
+<main class="main" id="main">
+  <div class="empty" id="empty">
+    <div class="ei">◈</div>
+    <div class="et">Backtest Bekleniyor</div>
+    <div class="es">Strateji kur → BACKTEST BAŞLAT</div>
+  </div>
+</main>
+</div>
+
+<script>
+/* ── STATE ────────────────────────────────────────────────── */
+const API = "http://localhost:5000/api";
+let direction = "both";
+let iCnt = 0, rCnt = 0;
+
+/* ── İNDİKATÖR ŞEMASI ────────────────────────────────────── */
+const SCHEMA = {
+  // Trend
+  "SUPERTREND": [{k:"period",l:"Period",d:7},{k:"multiplier",l:"Mult",d:3.0}],
+  "EMA":        [{k:"period",l:"Period",d:20}],
+  "SMA":        [{k:"period",l:"Period",d:20}],
+  "WMA":        [{k:"period",l:"Period",d:20}],
+  "DEMA":       [{k:"period",l:"Period",d:20}],
+  "TEMA":       [{k:"period",l:"Period",d:20}],
+  "HMA":        [{k:"period",l:"Period",d:20}],
+  "ALMA":       [{k:"period",l:"Period",d:9},{k:"sigma",l:"Sigma",d:6},{k:"offset",l:"Offset",d:0.85}],
+  "ZLMA":       [{k:"period",l:"Period",d:20}],
+  "VWMA":       [{k:"period",l:"Period",d:20}],
+  "KAMA":       [{k:"period",l:"Period",d:10}],
+  "ICHIMOKU":   [{k:"tenkan",l:"Tenkan",d:9},{k:"kijun",l:"Kijun",d:26},{k:"senkou",l:"Senkou",d:52}],
+  "PSAR":       [{k:"step",l:"Step",d:0.02},{k:"max_step",l:"MaxStep",d:0.2}],
+  // Momentum
+  "RSI":        [{k:"period",l:"Period",d:14}],
+  "STOCH":      [{k:"k",l:"%K",d:14},{k:"d",l:"%D",d:3},{k:"smooth_k",l:"SmK",d:3}],
+  "STOCHRSI":   [{k:"period",l:"Period",d:14},{k:"rsi_period",l:"RSI Per",d:14},{k:"k",l:"K",d:3},{k:"d",l:"D",d:3}],
+  "MACD":       [{k:"fast",l:"Fast",d:12},{k:"slow",l:"Slow",d:26},{k:"signal",l:"Signal",d:9}],
+  "CCI":        [{k:"period",l:"Period",d:20}],
+  "WILLR":      [{k:"period",l:"Period",d:14}],
+  "ROC":        [{k:"period",l:"Period",d:10}],
+  "MOM":        [{k:"period",l:"Period",d:10}],
+  "TSI":        [{k:"fast",l:"Fast",d:13},{k:"slow",l:"Slow",d:25},{k:"signal",l:"Signal",d:13}],
+  "PPO":        [{k:"fast",l:"Fast",d:12},{k:"slow",l:"Slow",d:26},{k:"signal",l:"Signal",d:9}],
+  "UO":         [{k:"fast",l:"Fast",d:7},{k:"medium",l:"Mid",d:14},{k:"slow",l:"Slow",d:28}],
+  // Volatilite
+  "BB":         [{k:"period",l:"Period",d:20},{k:"std",l:"Std",d:2.0}],
+  "ATR":        [{k:"period",l:"Period",d:14}],
+  "NATR":       [{k:"period",l:"Period",d:14}],
+  "KELTNER":    [{k:"period",l:"Period",d:20},{k:"scalar",l:"Scalar",d:2.0}],
+  "DONCHIAN":   [{k:"lower_length",l:"Lower",d:20},{k:"upper_length",l:"Upper",d:20}],
+  "BBWIDTH":    [{k:"period",l:"Period",d:20},{k:"std",l:"Std",d:2.0}],
+  // Hacim
+  "VWAP":       [],
+  "OBV":        [],
+  "MFI":        [{k:"period",l:"Period",d:14}],
+  "CMF":        [{k:"period",l:"Period",d:20}],
+  "ADL":        [],
+  "EOM":        [{k:"period",l:"Period",d:14}],
+  "VPT":        [],
+  // Trend Gücü
+  "ADX":        [{k:"period",l:"Period",d:14}],
+  "AROON":      [{k:"period",l:"Period",d:25}],
+  "DPO":        [{k:"period",l:"Period",d:20}],
+  "VORTEX":     [{k:"period",l:"Period",d:14}],
+  // Diğer
+  "CHOP":       [{k:"period",l:"Period",d:14}],
+  "SQUEEZE":    [{k:"bb_period",l:"BB Per",d:20},{k:"bb_std",l:"BB Std",d:2.0},{k:"kc_period",l:"KC Per",d:20},{k:"kc_scalar",l:"KC Sc",d:1.5}],
+};
+
+
+
+const OPS = [
+  {v:"gt",l:"Büyüktür (>)"},
+  {v:"lt",l:"Küçüktür (<)"},
+  {v:"gte",l:"Büyük/Eşit (>=)"},
+  {v:"lte",l:"Küçük/Eşit (<=)"},
+  {v:"crosses_above",l:"Keser Yukarı ↑"},
+  {v:"crosses_below",l:"Keser Aşağı ↓"},
+  {v:"eq",l:"Eşittir (=)"},
+];
+
+/* ── FLAT SELECT HTML — tüm 35 indikatör ────────────────── */
+function indSelectHTML(selected="RSI") {
+  const ALL = [
+    // Trend
+    ["── TREND ──", null],
+    ["SUPERTREND","SUPERTREND"],["EMA","EMA"],["SMA","SMA"],["WMA","WMA"],
+    ["DEMA","DEMA"],["TEMA","TEMA"],["HMA","HMA"],["ALMA","ALMA"],
+    ["ZLMA","ZLMA"],["VWMA","VWMA"],["KAMA","KAMA"],
+    ["ICHIMOKU","ICHIMOKU"],["PSAR","PSAR"],
+    // Momentum
+    ["── MOMENTUM ──", null],
+    ["RSI","RSI"],["STOCH","STOCH"],["STOCHRSI","STOCHRSI"],["MACD","MACD"],
+    ["CCI","CCI"],["WILLR","WILLR"],["ROC","ROC"],["MOM","MOM"],
+    ["TSI","TSI"],["PPO","PPO"],["UO","UO"],
+    // Volatilite
+    ["── VOLATİLİTE ──", null],
+    ["BB","BB"],["ATR","ATR"],["NATR","NATR"],
+    ["KELTNER","KELTNER"],["DONCHIAN","DONCHIAN"],["BBWIDTH","BBWIDTH"],
+    // Hacim
+    ["── HACİM ──", null],
+    ["VWAP","VWAP"],["OBV","OBV"],["MFI","MFI"],
+    ["CMF","CMF"],["ADL","ADL"],["EOM","EOM"],["VPT","VPT"],
+    // Trend Gücü
+    ["── TREND GÜCÜ ──", null],
+    ["ADX","ADX"],["AROON","AROON"],["DPO","DPO"],["VORTEX","VORTEX"],
+    // Diğer
+    ["── DİĞER ──", null],
+    ["CHOP","CHOP"],["SQUEEZE","SQUEEZE"],
+  ];
+  return ALL.map(([label, val]) =>
+    val === null
+      ? `<option disabled style="color:#2e3d52;background:#0c1018">　${label}</option>`
+      : `<option value="${val}" ${val===selected?"selected":""}>${val}</option>`
+  ).join('');
+}
+
+/* ── DIRECTION ───────────────────────────────────────────── */
+function setDir(v) {
+  direction = v;
+  document.querySelectorAll(".dbtn").forEach(b => b.classList.toggle("active", b.dataset.v === v));
+}
+
+/* ── INDICATOR BUILDER ───────────────────────────────────── */
+function addInd(name="RSI") {
+  const id = `i${++iCnt}`;
+  const div = document.createElement("div");
+  div.className = "iitem"; div.id = id;
+  div.innerHTML = `
+    <div class="irow">
+      <select onchange="updParams('${id}',this.value)">${indSelectHTML(name)}</select>
+      <button class="brm" onclick="document.getElementById('${id}').remove();updRuleCols()">×</button>
+    </div>
+    <div class="iparams" id="p-${id}"></div>
+    <div class="ind-info" id="hint-${id}"></div>
+  `;
+  document.getElementById("ilist").appendChild(div);
+  updParams(id, name);
+}
+
+function updParams(id, name) {
+  const schema = SCHEMA[name] || [];
+  const pc = document.getElementById(`p-${id}`);
+  pc.innerHTML = schema.map(s =>
+    `<span class="pilabel">${s.l}</span><input type="number" class="piput" data-key="${s.k}" value="${s.d}" step="any"/>`
+  ).join('');
+
+  // Supertrend için kolon ismi ipucu
+  const hint = document.getElementById(`hint-${id}`);
+  if (hint) {
+    if (name === "SUPERTREND") {
+      const per = schema[0]?.d || 7; const mult = schema[1]?.d || 3.0;
+      hint.textContent = `→ ST_DIR_${per}_${mult} (1=up, -1=down)`;
+    } else {
+      hint.textContent = "";
+    }
+  }
+  updRuleCols();
+}
+
+function getIndConfigs() {
+  return [...document.querySelectorAll("#ilist .iitem")].map(item => {
+    const name = item.querySelector("select").value;
+    const params = {};
+    item.querySelectorAll(".piput").forEach(i => { params[i.dataset.key] = parseFloat(i.value); });
+    return { name, params };
+  });
+}
+
+/* ── AVAILABLE COLUMNS (for rule dropdowns) ──────────────── */
+function getAvailCols() {
+  const cols = ["close","open","high","low","volume"];
+  document.querySelectorAll("#ilist .iitem").forEach(item => {
+    const n = item.querySelector("select").value;
+    const p = {};
+    item.querySelectorAll(".piput").forEach(i => { p[i.dataset.key] = i.value; });
+
+    if (n==="SUPERTREND") {
+      const per=p.period||7; const mult=p.multiplier||3.0;
+      cols.push(`ST_DIR_${per}_${mult}`, `ST_LONG_${per}_${mult}`, `ST_SHORT_${per}_${mult}`);
+    }
+    if (n==="EMA")    cols.push(`EMA_${p.period||20}`);
+    if (n==="SMA")    cols.push(`SMA_${p.period||20}`);
+    if (n==="WMA")    cols.push(`WMA_${p.period||20}`);
+    if (n==="DEMA")   cols.push(`DEMA_${p.period||20}`);
+    if (n==="TEMA")   cols.push(`TEMA_${p.period||20}`);
+    if (n==="HMA")    cols.push(`HMA_${p.period||20}`);
+    if (n==="ALMA")   cols.push(`ALMA_${p.period||9}`);
+    if (n==="ZLMA")   cols.push(`ZLMA_${p.period||20}`);
+    if (n==="VWMA")   cols.push(`VWMA_${p.period||20}`);
+    if (n==="KAMA")   cols.push(`KAMA_${p.period||10}`);
+    if (n==="PSAR")   cols.push("PSAR_LONG","PSAR_SHORT");
+    if (n==="RSI")    cols.push(`RSI_${p.period||14}`);
+    if (n==="STOCH") { const k=p.k||14; cols.push(`STOCH_k_${k}`,`STOCH_d_${k}`); }
+    if (n==="MACD") { const [f,s,sg]=[p.fast||12,p.slow||26,p.signal||9]; cols.push(`MACD_${f}_${s}_${sg}`,`MACDs_${f}_${s}_${sg}`,`MACDh_${f}_${s}_${sg}`); }
+    if (n==="BB") { const per=p.period||20; cols.push(`BB_upper_${per}`,`BB_mid_${per}`,`BB_lower_${per}`,`BB_pct_${per}`); }
+    if (n==="ATR")    cols.push(`ATR_${p.period||14}`);
+    if (n==="NATR")   cols.push(`NATR_${p.period||14}`);
+    if (n==="KELTNER"){ const per=p.period||20; cols.push(`KC_upper_${per}`,`KC_basis_${per}`,`KC_lower_${per}`); }
+    if (n==="CCI")    cols.push(`CCI_${p.period||20}`);
+    if (n==="WILLR")  cols.push(`WILLR_${p.period||14}`);
+    if (n==="ROC")    cols.push(`ROC_${p.period||10}`);
+    if (n==="MOM")    cols.push(`MOM_${p.period||10}`);
+    if (n==="ADX")    cols.push(`ADX_${p.period||14}`,`DMP_${p.period||14}`,`DMN_${p.period||14}`);
+    if (n==="AROON")  cols.push(`AROON_up_${p.period||25}`,`AROON_down_${p.period||25}`);
+    if (n==="VORTEX") cols.push(`VTXP_${p.period||14}`,`VTXM_${p.period||14}`);
+    if (n==="CHOP")   cols.push(`CHOP_${p.period||14}`);
+    if (n==="MFI")    cols.push(`MFI_${p.period||14}`);
+    if (n==="CMF")    cols.push(`CMF_${p.period||20}`);
+    if (n==="BBWIDTH")cols.push(`BBWIDTH_${p.period||20}`);
+    if (n==="VWAP")   cols.push("VWAP");
+    if (n==="OBV")    cols.push("OBV");
+    if (n==="ADL")    cols.push("ADL");
+    if (n==="VPT")    cols.push("VPT");
+    if (n==="EOM")    cols.push(`EOM_${p.period||14}`);
+    if (n==="DPO")    cols.push(`DPO_${p.period||20}`);
+  });
+  return [...new Set(cols)];
+}
+
+function updRuleCols() {
+  const cols = getAvailCols();
+  document.querySelectorAll(".rcol-a,.rcol-b").forEach(sel => {
+    const cur = sel.value;
+    sel.innerHTML = cols.map(c => `<option value="${c}" ${c===cur?"selected":""}>${c}</option>`).join('');
+  });
+}
+
+/* ── RULE BUILDER ────────────────────────────────────────── */
+function addRule(side) {
+  const id = `r${++rCnt}`;
+  const listId = side === "long" ? "lr-list" : "sr-list";
+  const cols = getAvailCols();
+  const colOpts = cols.map(c=>`<option value="${c}">${c}</option>`).join('');
+  const opOpts  = OPS.map(o=>`<option value="${o.v}">${o.l}</option>`).join('');
+
+  const div = document.createElement("div");
+  div.className = "ritem"; div.id = id;
+  div.innerHTML = `
+    <div class="rrow">
+      <select class="rcol-a">${colOpts}</select>
+      <select class="opsel">${opOpts}</select>
+    </div>
+    <div class="rrow">
+      <input type="number" id="rv-${id}" style="width:80px;font-size:10px" placeholder="Değer" value="30"/>
+      <span class="rhint">veya kolon ↓</span>
+      <select class="rcol-b" style="flex:1;font-size:10px">${colOpts}</select>
+      <button class="brm" onclick="document.getElementById('${id}').remove()">×</button>
+    </div>
+    <div class="rhint">Değer doluysa sabit kullanılır, boşsa sağdaki kolon</div>
+  `;
+  document.getElementById(listId).appendChild(div);
+}
+
+function getRules(side) {
+  const listId = side === "long" ? "lr-list" : "sr-list";
+  return [...document.querySelectorAll(`#${listId} .ritem`)].map(item => {
+    const colA = item.querySelector(".rcol-a").value;
+    const op   = item.querySelector(".opsel").value;
+    const valEl= item.querySelector("input[type=number]");
+    const colB = item.querySelector(".rcol-b").value;
+    const valStr = valEl ? valEl.value.trim() : "";
+    return valStr !== ""
+      ? { indicator_a: colA, operator: op, value_b: parseFloat(valStr) }
+      : { indicator_a: colA, operator: op, indicator_b: colB };
+  });
+}
+
+/* ── RUN BACKTEST ────────────────────────────────────────── */
+async function runBT() {
+  const btn = document.getElementById("runbtn");
+  btn.disabled = true; btn.textContent = "◌ ÇALIŞIYOR...";
+  showLoading();
+
+  const config = {
+    symbol:          document.getElementById("sym").value,
+    interval:        document.getElementById("intv").value,
+    limit:           parseInt(document.getElementById("limit").value),
+    initial_capital: parseFloat(document.getElementById("cap").value),
+    tp_pct:          parseFloat(document.getElementById("tp").value),
+    sl_pct:          parseFloat(document.getElementById("sl").value),
+    direction,
+    indicators:      getIndConfigs(),
+    long_rules:      getRules("long"),
+    short_rules:     getRules("short"),
+  };
+
+  try {
+    const res  = await fetch(`${API}/backtest`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(config)});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Sunucu hatası");
+    if (data.status === "no_trades") showError("⚠ Sinyal Üretilemedi", data.message);
+    else renderResults(data);
+  } catch(e) {
+    showError("Bağlantı Hatası", e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = "▶ BACKTEST BAŞLAT";
+  }
+}
+
+/* ── RENDER ──────────────────────────────────────────────── */
+function renderResults(d) {
+  const pc = d.net_pnl_pct >= 0 ? "pos" : "neg";
+  const ps = d.net_pnl_pct >= 0 ? "+" : "";
+  const wc = d.win_rate >= 55 ? "pos" : d.win_rate >= 45 ? "" : "neg";
+
+  document.getElementById("main").innerHTML = `
+    <div class="shead">
+      <div class="ssym">${d.symbol}</div>
+      <div class="sbadge">${d.interval.toUpperCase()}</div>
+      <div class="sbadge">${d.total_trades} İŞLEM</div>
+      <div class="sbadge" style="background:rgba(0,0,0,0);border-color:var(--border);color:var(--text2)">
+        TP:${document.getElementById("tp").value}% / SL:${document.getElementById("sl").value}%
+      </div>
+    </div>
+
+    <div class="sgrid">
+      <div class="scard ${pc}">
+        <div class="slabel">Net P&L</div>
+        <div class="sval ${pc}">${ps}${d.net_pnl_pct.toFixed(2)}%</div>
+        <div class="ssub">${ps}$${d.net_pnl_usd.toFixed(2)}</div>
+      </div>
+      <div class="scard ${wc}">
+        <div class="slabel">Win Rate</div>
+        <div class="sval ${wc}">${d.win_rate.toFixed(1)}%</div>
+        <div class="ssub">${d.winning_trades}W / ${d.losing_trades}L</div>
+      </div>
+      <div class="scard ${d.profit_factor>=1.5?"pos":d.profit_factor<1?"neg":""}">
+        <div class="slabel">Profit Factor</div>
+        <div class="sval ${d.profit_factor>=1.5?"pos":d.profit_factor<1?"neg":""}">${d.profit_factor.toFixed(2)}</div>
+        <div class="ssub">≥1.5 iyi</div>
+      </div>
+      <div class="scard neg">
+        <div class="slabel">Max Drawdown</div>
+        <div class="sval neg">-${d.max_drawdown_pct.toFixed(2)}%</div>
+        <div class="ssub">Sharpe: ${d.sharpe_ratio.toFixed(2)}</div>
+      </div>
+    </div>
+
+    <div class="spgrid">
+      <div class="spcard">
+        <div class="sptitle"><span style="background:var(--tp)"></span>TP / SL</div>
+        <div class="sprow"><span class="spr-l">TP Kapanan</span><span class="spr-v" style="color:var(--tp)">${d.tp_hits}</span></div>
+        <div class="bwrap"><div class="bfill" style="width:${d.total_trades?d.tp_hits/d.total_trades*100:0}%;background:var(--tp)"></div></div>
+        <div class="sprow"><span class="spr-l">SL Kapanan</span><span class="spr-v" style="color:var(--sl)">${d.sl_hits}</span></div>
+        <div class="bwrap"><div class="bfill" style="width:${d.total_trades?d.sl_hits/d.total_trades*100:0}%;background:var(--sl)"></div></div>
+        <div class="sprow" style="margin-top:5px"><span class="spr-l" style="font-size:9px">TP Oranı</span><span class="spr-v" style="font-size:9px;color:var(--tp)">${d.total_trades?((d.tp_hits/d.total_trades)*100).toFixed(1):0}%</span></div>
+      </div>
+      <div class="spcard">
+        <div class="sptitle"><span style="background:var(--long)"></span>LONG / SHORT</div>
+        <div class="sprow"><span class="spr-l">Long</span><span class="spr-v" style="color:var(--long)">${d.long_trades}</span></div>
+        <div class="bwrap"><div class="bfill" style="width:${d.total_trades?d.long_trades/d.total_trades*100:0}%;background:var(--long)"></div></div>
+        <div class="sprow"><span class="spr-l">Short</span><span class="spr-v" style="color:var(--short)">${d.short_trades}</span></div>
+        <div class="bwrap"><div class="bfill" style="width:${d.total_trades?d.short_trades/d.total_trades*100:0}%;background:var(--short)"></div></div>
+      </div>
+      <div class="spcard">
+        <div class="sptitle">ORT. KAR/ZARAR</div>
+        <div class="sprow"><span class="spr-l">Ort. Kazanç</span><span class="spr-v pp">+${d.avg_win_pct.toFixed(3)}%</span></div>
+        <div class="sprow"><span class="spr-l">Ort. Kayıp</span><span class="spr-v pn">${d.avg_loss_pct.toFixed(3)}%</span></div>
+        <div class="sprow"><span class="spr-l">Son Sermaye</span><span class="spr-v">$${d.final_capital.toFixed(2)}</span></div>
+      </div>
+    </div>
+
+    <div class="ccard">
+      <div class="ctitle">◈ EQUİTY EĞRİSİ</div>
+      <canvas id="eq-chart"></canvas>
+    </div>
+
+    <div class="tcard">
+      <div class="thead-row">
+        <div class="ttitle">◉ İŞLEM GEÇMİŞİ</div>
+        <div class="tcnt">${d.trades.length} kayıt (son 100 gösteriliyor)</div>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr>
+            <th>#</th><th>Tür</th><th>Giriş Zamanı</th><th>Çıkış Zamanı</th>
+            <th>Giriş</th><th>TP</th><th>SL</th><th>Çıkış</th><th>Kapanış</th><th>P&L%</th><th>P&L$</th>
+          </tr></thead>
+          <tbody>
+            ${[...d.trades].reverse().slice(0,100).map((t,i)=>`
+            <tr>
+              <td style="color:var(--text3)">${d.trades.length-i}</td>
+              <td><span class="badge b${t.type}">${t.type.toUpperCase()}</span></td>
+              <td style="color:var(--text2);font-size:9px">${t.entry_time.slice(0,16).replace("T"," ")}</td>
+              <td style="color:var(--text2);font-size:9px">${t.exit_time.slice(0,16).replace("T"," ")}</td>
+              <td>${t.entry_price}</td>
+              <td style="color:var(--tp)">${t.tp_price}</td>
+              <td style="color:var(--sl)">${t.sl_price}</td>
+              <td>${t.exit_price}</td>
+              <td><span class="badge b${t.exit_reason.toLowerCase()}">${t.exit_reason}</span></td>
+              <td class="${t.pnl_pct>=0?"pp":"pn"}">${t.pnl_pct>=0?"+":""}${t.pnl_pct.toFixed(3)}%</td>
+              <td class="${t.pnl_usd>=0?"pp":"pn"}">${t.pnl_usd>=0?"+":""}$${t.pnl_usd.toFixed(2)}</td>
+            </tr>`).join("")}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+  drawChart(d.equity_curve);
+}
+
+/* ── EQUITY CHART ────────────────────────────────────────── */
+function drawChart(curve) {
+  const canvas = document.getElementById("eq-chart");
+  if (!canvas || !curve.length) return;
+  const ctx = canvas.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  const W   = canvas.parentElement.getBoundingClientRect().width;
+  const H   = 130;
+  canvas.width  = W * dpr; canvas.height = H * dpr;
+  canvas.style.height = H + "px"; ctx.scale(dpr, dpr);
+  const P = 10;
+  const vals = curve.map(e => e.equity);
+  const minV = Math.min(...vals); const maxV = Math.max(...vals); const range = maxV - minV || 1;
+  const tx = i => P + (i/(vals.length-1))*(W-2*P);
+  const ty = v => H - P - ((v-minV)/range)*(H-2*P);
+  // Grid
+  ctx.strokeStyle = "rgba(255,255,255,.035)"; ctx.lineWidth = 1;
+  for (let g=0;g<=3;g++) { const y=P+(g/3)*(H-2*P); ctx.beginPath(); ctx.moveTo(P,y); ctx.lineTo(W-P,y); ctx.stroke(); }
+  // Gradient area
+  const up = vals[vals.length-1] >= vals[0];
+  const gr = ctx.createLinearGradient(0,P,0,H-P);
+  gr.addColorStop(0, up?"rgba(0,230,118,.22)":"rgba(255,69,96,.22)");
+  gr.addColorStop(1,"rgba(0,0,0,0)");
+  ctx.beginPath(); ctx.moveTo(tx(0),ty(vals[0]));
+  vals.forEach((v,i)=>ctx.lineTo(tx(i),ty(v)));
+  ctx.lineTo(tx(vals.length-1),H-P); ctx.lineTo(tx(0),H-P); ctx.closePath();
+  ctx.fillStyle=gr; ctx.fill();
+  // Line
+  ctx.beginPath(); ctx.moveTo(tx(0),ty(vals[0]));
+  vals.forEach((v,i)=>ctx.lineTo(tx(i),ty(v)));
+  ctx.strokeStyle=up?"#00e676":"#ff4560"; ctx.lineWidth=1.5; ctx.stroke();
+  // End dot
+  ctx.beginPath(); ctx.arc(tx(vals.length-1),ty(vals[vals.length-1]),4,0,Math.PI*2);
+  ctx.fillStyle=up?"#00e676":"#ff4560"; ctx.fill();
+}
+
+/* ── UI HELPERS ──────────────────────────────────────────── */
+function showLoading() {
+  document.getElementById("main").innerHTML = `<div class="loading"><div class="lring"></div><div class="ltxt">VERİ ÇEKİLİYOR...</div></div>`;
+}
+function showError(t, m) {
+  document.getElementById("main").innerHTML = `
+    <div class="ebox"><span style="font-size:17px">⚠</span>
+    <div><div style="font-weight:700;margin-bottom:3px">${t}</div><div style="opacity:.8">${m}</div></div></div>
+    <div class="empty" style="margin-top:16px"><div class="ei">◈</div><div class="et">Tekrar Dene</div>
+    <div class="es">python backtest_engine.py çalışıyor mu?</div></div>`;
+}
+
+/* ── INIT ────────────────────────────────────────────────── */
+window.addEventListener("DOMContentLoaded", () => {
+  // Örnek strateji: Supertrend + RSI
+  addInd("SUPERTREND");
+  addInd("RSI");
+  // Long kuralı: ST_DIR = 1 (up trend) ve RSI < 60
+  setTimeout(() => {
+    addRule("long");
+    addRule("short");
+    // Long: ST_DIR_7_3 > 0
+    const lrules = document.querySelectorAll("#lr-list .ritem");
+    if (lrules[0]) {
+      const sel = lrules[0].querySelector(".rcol-a");
+      // En yakın ST_DIR seç
+      const stDir = [...sel.options].find(o => o.value.includes("ST_DIR"));
+      if (stDir) sel.value = stDir.value;
+      const opSel = lrules[0].querySelector(".opsel");
+      if (opSel) opSel.value = "gt";
+      const valI = lrules[0].querySelector("input[type=number]");
+      if (valI) valI.value = "0";
+    }
+    // Short: ST_DIR_7_3 < 0
+    const srules = document.querySelectorAll("#sr-list .ritem");
+    if (srules[0]) {
+      const sel = srules[0].querySelector(".rcol-a");
+      const stDir = [...sel.options].find(o => o.value.includes("ST_DIR"));
+      if (stDir) sel.value = stDir.value;
+      const opSel = srules[0].querySelector(".opsel");
+      if (opSel) opSel.value = "lt";
+      const valI = srules[0].querySelector("input[type=number]");
+      if (valI) valI.value = "0";
+    }
+  }, 100);
+});
+</script>
+</body>
+</html>
